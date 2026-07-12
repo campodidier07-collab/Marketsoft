@@ -30,7 +30,7 @@ CREATE TABLE `usuarios` (
     `telefono`        VARCHAR(30)  DEFAULT NULL,
     `direccion`       TEXT         DEFAULT NULL,
     `contrasena`      VARCHAR(255) NOT NULL,
-    `rol`             ENUM('cliente','admin') NOT NULL DEFAULT 'cliente',
+    `rol`             ENUM('cliente','admin','trabajador') NOT NULL DEFAULT 'cliente',
     `fecha_registro`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -116,6 +116,7 @@ CREATE TABLE `pedido_productos` (
 -- Contraseña para ambos: "password"
 INSERT INTO `usuarios` (`nombre`, `correo`, `telefono`, `direccion`, `contrasena`, `rol`) VALUES
 ('Administrador', 'admin@marketsoft.com', '809-000-0001', 'Oficina Central, Ciudad',    '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC.CLenta4c8/moF69Ey', 'admin'),
+('Juan Trabajador','trabajador@marketsoft.com','809-000-0002','Sucursal Norte',           '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC.CLenta4c8/moF69Ey', 'trabajador'),
 ('María García',  'maria@example.com',    '809-123-4567', 'Calle Principal 45, Apt 2B', '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC.CLenta4c8/moF69Ey', 'cliente');
 
 -- ─── Productos de ejemplo ─────────────────────────────────────────────────────

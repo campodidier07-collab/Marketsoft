@@ -17,7 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['user_name']  = $usuario['nombre'];
                 $_SESSION['user_email'] = $usuario['correo'];
                 $_SESSION['user_role']  = $usuario['rol'];
-                header($usuario['rol'] === 'admin' ? "Location: ../admin/dashboard.php" : "Location: ../index.php");
+                header($usuario['rol'] === 'admin' ? "Location: ../admin/dashboard.php" : ($usuario['rol'] === 'trabajador' ? "Location: ../trabajador/dashboard.php" : "Location: ../index.php"));
                 exit;
             } else {
                 $error = "Correo o contraseña incorrectos.";
