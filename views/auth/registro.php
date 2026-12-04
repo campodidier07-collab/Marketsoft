@@ -1,47 +1,11 @@
-<?php
-session_start();
-require_once '../includes/db.php';
 
-$nombre    = trim($_POST['nombre'] ?? '');
-$correo    = trim($_POST['correo'] ?? '');
-$telefono  = trim($_POST['telefono'] ?? '');
-$direccion = trim($_POST['direccion'] ?? '');
-$contrasena = trim($_POST['contrasena'] ?? '');
-$error = '';
-
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    try {
-        if (empty($nombre) || empty($correo) || empty($telefono) || empty($direccion) || empty($contrasena)) {
-            $error = "Todos los campos son obligatorios.";
-        } elseif (strlen($contrasena) < 4) {
-            $error = "La contraseña debe tener al menos 4 caracteres.";
-        } elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
-            $error = "El formato del correo no es válido.";
-        } else {
-            $stmt = $pdo->prepare("SELECT id FROM usuarios WHERE correo = ?");
-            $stmt->execute([$correo]);
-            if ($stmt->rowCount() > 0) {
-                $error = "El correo ya está registrado.";
-            } else {
-                $hash = password_hash($contrasena, PASSWORD_DEFAULT);
-                $pdo->prepare("INSERT INTO usuarios (nombre, correo, telefono, direccion, contrasena) VALUES (?, ?, ?, ?, ?)")
-                    ->execute([$nombre, $correo, $telefono, $direccion, $hash]);
-                header("Location: ../login/login.php");
-                exit;
-            }
-        }
-    } catch (PDOException $e) {
-        $error = "Error en el sistema.";
-    }
-}
-?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registro | MARKETSOFT</title>
-    <link rel="icon" type="image/svg+xml" href="../img/favicon.svg">
+    <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -56,7 +20,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         body::before {
             content: '';
             position: fixed; inset: 0;
-            background: url('../img/supermercado.jpg') center/cover no-repeat;
+            background: url('img/supermercado.jpg') center/cover no-repeat;
             opacity: 0.07;
             pointer-events: none;
         }
@@ -103,7 +67,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <div class="alert-error"><i class="fas fa-exclamation-circle me-2"></i><?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
 
-        <form action="register.php" method="POST">
+        <form action="index.php?controller=auth&action=registro" method="POST">
             <div class="row g-3">
                 <div class="col-md-6">
                     <label class="form-label">Nombre completo</label>
@@ -134,13 +98,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </button>
         </form>
         <div class="divider">o</div>
-        <a href="../login/login.php" class="btn-login">
+        <a href="index.php?controller=auth&action=login" class="btn-login mt-3">
             <i class="fas fa-sign-in-alt me-2"></i>¿Ya tienes cuenta? Inicia sesión
         </a>
     </div>
-    <div class="back-link">
-        <a href="../index.php"><i class="fas fa-arrow-left me-1"></i>Volver al inicio</a>
-    </div>
+        <div class="back-link"><a href="index.php"><i class="fas fa-arrow-left me-1"></i>Volver al inicio</a></div>
 
     <script>
     function togglePw() {

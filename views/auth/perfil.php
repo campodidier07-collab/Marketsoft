@@ -1,72 +1,4 @@
-<?php
-session_start();
-require_once 'includes/db.php';
 
-if (!isset($_SESSION['user_id'])) { header("Location: login/login.php"); exit; }
-
-$success = $error = '';
-$stmt = $pdo->prepare("SELECT * FROM usuarios WHERE id = ?");
-$stmt->execute([$_SESSION['user_id']]);
-$usuario = $stmt->fetch();
-if (!$usuario) { header("Location: login/login.php"); exit; }
-
-$es_admin = ($usuario['rol'] === 'admin');
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nombre    = trim($_POST['nombre']);
-    $correo    = trim($_POST['correo']);
-    $telefono  = trim($_POST['telefono'] ?? '');
-    $direccion = trim($_POST['direccion'] ?? '');
-    $contrasena_actual  = $_POST['contrasena_actual'] ?? '';
-    $nueva_contrasena   = $_POST['nueva_contrasena'] ?? '';
-    $confirmar_contrasena = $_POST['confirmar_contrasena'] ?? '';
-
-    if (empty($nombre) || empty($correo)) $error = 'Nombre y correo son obligatorios.';
-    elseif (!filter_var($correo, FILTER_VALIDATE_EMAIL)) $error = 'Correo electrónico inválido.';
-    else {
-        $stmt = $pdo->prepare("SELECT id FROM usuarios WHERE correo=? AND id!=?");
-        $stmt->execute([$correo, $_SESSION['user_id']]);
-        if ($stmt->fetch()) $error = 'El correo ya está registrado por otro usuario.';
-        else {
-            if (!empty($nueva_contrasena)) {
-                if (empty($contrasena_actual)) $error = 'Debe ingresar su contraseña actual.';
-                elseif (!password_verify($contrasena_actual, $usuario['contrasena'])) $error = 'La contraseña actual es incorrecta.';
-                elseif (strlen($nueva_contrasena) < 4) $error = 'La nueva contraseña debe tener al menos 4 caracteres.';
-                elseif ($nueva_contrasena !== $confirmar_contrasena) $error = 'Las contraseñas no coinciden.';
-                else {
-                    $hash = password_hash($nueva_contrasena, PASSWORD_DEFAULT);
-                    $pdo->prepare("UPDATE usuarios SET nombre=?,correo=?,telefono=?,direccion=?,contrasena=? WHERE id=?")->execute([$nombre,$correo,$telefono,$direccion,$hash,$_SESSION['user_id']]);
-                    $success = 'Perfil actualizado correctamente.';
-                }
-            } else {
-                $pdo->prepare("UPDATE usuarios SET nombre=?,correo=?,telefono=?,direccion=? WHERE id=?")->execute([$nombre,$correo,$telefono,$direccion,$_SESSION['user_id']]);
-                $success = 'Perfil actualizado correctamente.';
-            }
-            if ($success) {
-                $_SESSION['user_name'] = $nombre;
-                $_SESSION['user_email'] = $correo;
-                $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE id=?");
-                $stmt->execute([$_SESSION['user_id']]);
-                $usuario = $stmt->fetch();
-            }
-        }
-    }
-}
-
-if (!$es_admin) {
-    $stmt = $pdo->prepare("SELECT COUNT(*) as total_pedidos, SUM(CASE WHEN estado IN ('enviado','entregado','completado') THEN total ELSE 0 END) as total_gastado, MAX(fecha) as ultimo_pedido FROM pedidos WHERE usuario_id=?");
-    $stmt->execute([$_SESSION['user_id']]);
-    $stats = $stmt->fetch();
-    $stmt = $pdo->prepare("SELECT p.*, COUNT(pp.id) as total_productos FROM pedidos p LEFT JOIN pedido_productos pp ON p.id=pp.pedido_id WHERE p.usuario_id=? GROUP BY p.id ORDER BY p.fecha DESC LIMIT 5");
-    $stmt->execute([$_SESSION['user_id']]);
-    $ultimos_pedidos = $stmt->fetchAll();
-} else {
-    $total_clientes = $pdo->query("SELECT COUNT(*) FROM usuarios WHERE rol='cliente'")->fetchColumn();
-    $total_productos = $pdo->query("SELECT COUNT(*) FROM productos")->fetchColumn();
-    $total_pedidos_sistema = $pdo->query("SELECT COUNT(*) FROM pedidos")->fetchColumn();
-    $total_ventas = $pdo->query("SELECT SUM(total) FROM pedidos WHERE estado IN ('enviado','entregado','completado')")->fetchColumn() ?? 0;
-}
-?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -127,7 +59,7 @@ if (!$es_admin) {
             <ul class="navbar-nav me-auto ms-3">
                 <li class="nav-item"><a class="nav-link" href="index.php">Inicio</a></li>
                 <?php if (!$es_admin): ?>
-                <li class="nav-item"><a class="nav-link" href="carrito.php">Carrito</a></li>
+                <li class="nav-item"><a class="nav-link" href="index.php?controller=cart&action=index">Carrito</a></li>
                 <?php else: ?>
                 <li class="nav-item"><a class="nav-link" href="admin/dashboard.php">Panel Admin</a></li>
                 <?php endif; ?>
@@ -135,7 +67,7 @@ if (!$es_admin) {
             <ul class="navbar-nav ms-auto align-items-center">
                 <?php if (!$es_admin): ?>
                 <li class="nav-item me-2">
-                    <a class="nav-link cart-icon" href="carrito.php">
+                    <a class="nav-link cart-icon" href="index.php?controller=cart&action=index">
                         <i class="fas fa-shopping-cart fa-lg"></i>
                         <span class="cart-count">0</span>
                     </a>
@@ -147,12 +79,12 @@ if (!$es_admin) {
                         <?php if ($es_admin): ?><span class="badge bg-danger ms-1">Admin</span><?php endif; ?>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="perfil.php"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=perfil"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
                         <?php if ($es_admin): ?>
                         <li><a class="dropdown-item" href="admin/dashboard.php"><i class="fas fa-tachometer-alt me-2"></i>Panel Admin</a></li>
                         <?php endif; ?>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="logout.php"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=logout"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
                     </ul>
                 </li>
             </ul>
@@ -272,7 +204,7 @@ if (!$es_admin) {
         <div class="col-lg-8">
             <div class="form-card">
                 <h5><i class="fas fa-user-edit me-2" style="color:#e94560;"></i>Información Personal</h5>
-                <form method="POST">
+                <form action="index.php?controller=auth&action=perfil" method="POST">
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label class="form-label">Nombre completo *</label>
@@ -363,7 +295,7 @@ if (!$es_admin) {
                 </div>
                 <?php endforeach; ?>
                 <div class="p-3 text-center">
-                    <a href="carrito.php" class="btn btn-sm" style="background:#f4f6fb;color:#1a1a2e;border-radius:20px;border:1px solid #e0e0e0;font-weight:600;">
+                    <a href="index.php?controller=cart&action=index" class="btn btn-sm" style="background:#f4f6fb;color:#1a1a2e;border-radius:20px;border:1px solid #e0e0e0;font-weight:600;">
                         <i class="fas fa-eye me-1"></i>Ver Historial Completo
                     </a>
                 </div>
@@ -391,7 +323,7 @@ if (!$es_admin) {
                 <ul class="list-unstyled">
                     <li class="mb-2"><a href="index.php">Inicio</a></li>
                     <li class="mb-2"><a href="index.php#productos">Productos</a></li>
-                    <li class="mb-2"><a href="carrito.php">Carrito</a></li>
+                    <li class="mb-2"><a href="index.php?controller=cart&action=index">Carrito</a></li>
                 </ul>
             </div>
             <div class="col-md-4">
