@@ -1,27 +1,4 @@
-<?php
-session_start();
-require_once 'includes/db.php';
 
-if (!isset($_SESSION['user_id'])) { header("Location: login/login.php"); exit; }
-if (!isset($_GET['id'])) { header("Location: index.php"); exit; }
-
-$pedido_id = (int)$_GET['id'];
-$stmt = $pdo->prepare("SELECT p.*, u.nombre as usuario_nombre, u.correo as usuario_email FROM pedidos p JOIN usuarios u ON p.usuario_id=u.id WHERE p.id=? AND p.usuario_id=?");
-$stmt->execute([$pedido_id, $_SESSION['user_id']]);
-$pedido = $stmt->fetch();
-if (!$pedido) { header("Location: index.php"); exit; }
-
-$stmt = $pdo->prepare("SELECT pp.*, pr.nombre, pr.imagen, pr.precio as precio_original FROM pedido_productos pp JOIN productos pr ON pp.producto_id=pr.id WHERE pp.pedido_id=?");
-$stmt->execute([$pedido_id]);
-$productos_pedido = $stmt->fetchAll();
-
-$total_descuento = 0;
-foreach ($productos_pedido as &$prod) {
-    $prod['descuento_unitario'] = max(0, $prod['precio_original'] - $prod['precio']);
-    $total_descuento += $prod['descuento_unitario'] * $prod['cantidad'];
-}
-unset($prod);
-?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -74,9 +51,9 @@ unset($prod);
                         <i class="fas fa-user-circle me-1"></i><?= htmlspecialchars($_SESSION['user_name']) ?>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="perfil.php"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=perfil"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="logout.php"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=logout"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
                     </ul>
                 </li>
                 <?php endif; ?>
@@ -201,7 +178,7 @@ unset($prod);
                 <a href="index.php" class="btn" style="background:linear-gradient(135deg,#e94560,#c73652);color:#fff;border-radius:12px;padding:14px;font-weight:700;text-align:center;">
                     <i class="fas fa-home me-2"></i>Volver al Inicio
                 </a>
-                <a href="carrito.php" class="btn" style="background:#f4f6fb;color:#1a1a2e;border-radius:12px;padding:14px;font-weight:600;border:1px solid #e0e0e0;text-align:center;">
+                <a href="index.php?controller=cart&action=index" class="btn" style="background:#f4f6fb;color:#1a1a2e;border-radius:12px;padding:14px;font-weight:600;border:1px solid #e0e0e0;text-align:center;">
                     <i class="fas fa-shopping-cart me-2"></i>Hacer Otro Pedido
                 </a>
             </div>
@@ -226,7 +203,7 @@ unset($prod);
                 <ul class="list-unstyled">
                     <li class="mb-2"><a href="index.php">Inicio</a></li>
                     <li class="mb-2"><a href="index.php#productos">Productos</a></li>
-                    <li class="mb-2"><a href="perfil.php">Mi Perfil</a></li>
+                    <li class="mb-2"><a href="index.php?controller=auth&action=perfil">Mi Perfil</a></li>
                 </ul>
             </div>
             <div class="col-md-4">

@@ -1,40 +1,11 @@
-<?php
-session_start();
-require_once '../includes/db.php';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $correo    = trim($_POST['correo']);
-    $contrasena = trim($_POST['contrasena']);
-    if (empty($correo) || empty($contrasena)) {
-        $error = "Todos los campos son obligatorios.";
-    } else {
-        try {
-            $stmt = $pdo->prepare("SELECT * FROM usuarios WHERE correo = ?");
-            $stmt->execute([$correo]);
-            $usuario = $stmt->fetch();
-            if ($usuario && password_verify($contrasena, $usuario['contrasena'])) {
-                $_SESSION['user_id']    = $usuario['id'];
-                $_SESSION['user_name']  = $usuario['nombre'];
-                $_SESSION['user_email'] = $usuario['correo'];
-                $_SESSION['user_role']  = $usuario['rol'];
-                header($usuario['rol'] === 'admin' ? "Location: ../admin/dashboard.php" : ($usuario['rol'] === 'trabajador' ? "Location: ../trabajador/dashboard.php" : "Location: ../index.php"));
-                exit;
-            } else {
-                $error = "Correo o contraseña incorrectos.";
-            }
-        } catch (PDOException $e) {
-            $error = "Error en el sistema. Intenta más tarde.";
-        }
-    }
-}
-?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Iniciar Sesión | MARKETSOFT</title>
-    <link rel="icon" type="image/svg+xml" href="../img/favicon.svg">
+    <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
@@ -49,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         body::before {
             content: '';
             position: fixed; inset: 0;
-            background: url('../img/supermercado.jpg') center/cover no-repeat;
+            background: url('img/supermercado.jpg') center/cover no-repeat;
             opacity: 0.07;
             pointer-events: none;
         }
@@ -96,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="alert-error"><i class="fas fa-exclamation-circle me-2"></i><?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
 
-        <form action="login.php" method="POST">
+        <form action="index.php?controller=auth&action=login" method="POST">
             <div class="mb-3">
                 <label class="form-label">Correo electrónico</label>
                 <input type="email" class="form-control" name="correo" placeholder="tu@correo.com" value="<?= isset($correo) ? htmlspecialchars($correo) : '' ?>" required>
@@ -113,12 +84,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </button>
         </form>
         <div class="divider">o</div>
-        <a href="../registro/register.php" class="btn-register">
+        <a href="index.php?controller=auth&action=registro" class="btn-register mt-3">
             <i class="fas fa-user-plus me-2"></i>¿No tienes cuenta? Regístrate
         </a>
     </div>
     <div class="back-link">
-        <a href="../index.php"><i class="fas fa-arrow-left me-1"></i>Volver al inicio</a>
+        <a href="index.php"><i class="fas fa-arrow-left me-1"></i>Volver al inicio</a>
     </div>
 
     <script>

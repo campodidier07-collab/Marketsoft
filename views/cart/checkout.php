@@ -1,69 +1,4 @@
-<?php
-session_start();
-require_once 'includes/db.php';
 
-if (!isset($_SESSION['user_id'])) { header("Location: login/login.php"); exit; }
-if (!isset($_SESSION['carrito']) || empty($_SESSION['carrito'])) { header("Location: carrito.php"); exit; }
-
-$descuentos = [];
-$stmt = $pdo->query("SELECT * FROM descuentos WHERE valido = 1");
-while ($row = $stmt->fetch()) $descuentos[$row['producto_id']] = $row;
-
-$total_items = $total_precio = $total_descuento = 0;
-$carrito_con_descuento = [];
-foreach ($_SESSION['carrito'] as $item) {
-    $precio = $item['precio'];
-    $descuento_aplicado = 0;
-    if (isset($descuentos[$item['id']])) {
-        $descuento_aplicado = $precio * $descuentos[$item['id']]['valor'] / 100;
-        $precio -= $descuento_aplicado;
-    }
-    $item['precio_final'] = $precio;
-    $item['descuento_aplicado'] = $descuento_aplicado;
-    $carrito_con_descuento[] = $item;
-    $total_items += $item['cantidad'];
-    $total_precio += $precio * $item['cantidad'];
-    $total_descuento += $descuento_aplicado * $item['cantidad'];
-}
-
-$stmt = $pdo->prepare("SELECT direccion, telefono FROM usuarios WHERE id = ?");
-$stmt->execute([$_SESSION['user_id']]);
-$usuario = $stmt->fetch();
-
-$error = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $direccion   = trim($_POST['direccion'] ?? '');
-    $telefono    = trim($_POST['telefono'] ?? '');
-    $metodo_pago = $_POST['metodo_pago'] ?? '';
-    if (empty($direccion)) $error = 'La dirección es obligatoria';
-    elseif (empty($telefono)) $error = 'El teléfono es obligatorio';
-    elseif (empty($metodo_pago)) $error = 'Debe seleccionar un método de pago';
-    if (!$error) {
-        try {
-            $pdo->prepare("UPDATE usuarios SET direccion=?,telefono=? WHERE id=?")->execute([$direccion,$telefono,$_SESSION['user_id']]);
-            $pdo->beginTransaction();
-            foreach ($carrito_con_descuento as $item) {
-                $s = $pdo->prepare("SELECT cantidad FROM productos WHERE id=?");
-                $s->execute([$item['id']]);
-                if ($s->fetchColumn() < $item['cantidad']) throw new Exception("Stock insuficiente: ".$item['nombre']);
-            }
-            $stmt = $pdo->prepare("INSERT INTO pedidos (usuario_id,fecha,total,direccion,telefono,metodo_pago,estado) VALUES (?,NOW(),?,?,?,?,'pendiente')");
-            $stmt->execute([$_SESSION['user_id'],$total_precio,$direccion,$telefono,$metodo_pago]);
-            $pedido_id = $pdo->lastInsertId();
-            foreach ($carrito_con_descuento as $item) {
-                $pdo->prepare("INSERT INTO pedido_productos (pedido_id,producto_id,cantidad,precio) VALUES (?,?,?,?)")->execute([$pedido_id,$item['id'],$item['cantidad'],$item['precio_final']]);
-                $pdo->prepare("UPDATE productos SET cantidad=cantidad-? WHERE id=?")->execute([$item['cantidad'],$item['id']]);
-            }
-            $pdo->commit();
-            $_SESSION['carrito'] = [];
-            header("Location: confirmacion_pedido.php?id=".$pedido_id); exit;
-        } catch (Exception $e) {
-            $pdo->rollBack();
-            $error = $e->getMessage();
-        }
-    }
-}
-?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -123,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </ul>
             <ul class="navbar-nav ms-auto align-items-center">
                 <li class="nav-item me-2">
-                    <a class="nav-link cart-icon" href="carrito.php">
+                    <a class="nav-link cart-icon" href="index.php?controller=cart&action=index">
                         <i class="fas fa-shopping-cart fa-lg"></i>
                         <span class="cart-count"><?= $total_items ?></span>
                     </a>
@@ -134,9 +69,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <i class="fas fa-user-circle me-1"></i><?= htmlspecialchars($_SESSION['user_name']) ?>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="perfil.php"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=perfil"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="logout.php"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=logout"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
                     </ul>
                 </li>
                 <?php endif; ?>
@@ -160,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php endif; ?>
     <div class="row g-4">
         <div class="col-lg-8">
-            <form method="POST">
+            <form action="index.php?controller=cart&action=checkout" method="POST">
                 <div class="form-card mb-4">
                     <h4><i class="fas fa-map-marker-alt me-2" style="color:#e94560;"></i>Datos de Entrega</h4>
                     <div class="row g-3">
@@ -210,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </div>
                 </div>
                 <div class="d-flex gap-3">
-                    <a href="carrito.php" class="btn flex-grow-1" style="background:#f4f6fb;color:#1a1a2e;border-radius:12px;font-weight:600;border:1px solid #e0e0e0;padding:14px;">
+                    <a href="index.php?controller=cart&action=index" class="btn flex-grow-1" style="background:#f4f6fb;color:#1a1a2e;border-radius:12px;font-weight:600;border:1px solid #e0e0e0;padding:14px;">
                         <i class="fas fa-arrow-left me-2"></i>Volver al Carrito
                     </a>
                     <button type="submit" class="btn-confirm flex-grow-1">

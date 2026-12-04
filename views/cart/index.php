@@ -1,69 +1,4 @@
-<?php
-session_start();
-require_once 'includes/db.php';
 
-if (!isset($_SESSION['user_id'])) { header("Location: login/login.php"); exit; }
-if (!isset($_SESSION['carrito'])) $_SESSION['carrito'] = [];
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action      = $_POST['action'] ?? '';
-    $producto_id = (int)($_POST['producto_id'] ?? 0);
-    switch ($action) {
-        case 'agregar':
-            $cantidad = (int)($_POST['cantidad'] ?? 1);
-            $stmt = $pdo->prepare("SELECT * FROM productos WHERE id = ? AND cantidad > 0");
-            $stmt->execute([$producto_id]);
-            $prod = $stmt->fetch();
-            if ($prod) {
-                if (isset($_SESSION['carrito'][$producto_id]))
-                    $_SESSION['carrito'][$producto_id]['cantidad'] += $cantidad;
-                else
-                    $_SESSION['carrito'][$producto_id] = ['id'=>$prod['id'],'nombre'=>$prod['nombre'],'precio'=>$prod['precio'],'imagen'=>$prod['imagen'],'cantidad'=>$cantidad,'stock_disponible'=>$prod['cantidad']];
-                if ($_SESSION['carrito'][$producto_id]['cantidad'] > $prod['cantidad'])
-                    $_SESSION['carrito'][$producto_id]['cantidad'] = $prod['cantidad'];
-            }
-            break;
-        case 'actualizar':
-            $cantidad = (int)($_POST['cantidad'] ?? 1);
-            if ($cantidad <= 0) unset($_SESSION['carrito'][$producto_id]);
-            elseif (isset($_SESSION['carrito'][$producto_id])) $_SESSION['carrito'][$producto_id]['cantidad'] = $cantidad;
-            break;
-        case 'eliminar':
-            unset($_SESSION['carrito'][$producto_id]);
-            break;
-        case 'limpiar':
-            $_SESSION['carrito'] = [];
-            break;
-    }
-    header("Location: carrito.php"); exit;
-}
-
-$descuentos = [];
-$stmt = $pdo->query("SELECT * FROM descuentos WHERE valido = 1");
-while ($row = $stmt->fetch()) $descuentos[$row['producto_id']] = $row;
-
-$total_items = $total_precio = $total_descuento = 0;
-$carrito_con_descuento = [];
-foreach ($_SESSION['carrito'] as $item) {
-    $precio = $item['precio'];
-    $desc_aplicado = 0;
-    if (isset($descuentos[$item['id']])) {
-        $desc_aplicado = $precio * $descuentos[$item['id']]['valor'] / 100;
-        $precio -= $desc_aplicado;
-    }
-    $item['precio_final'] = $precio;
-    $item['descuento_aplicado'] = $desc_aplicado;
-    $carrito_con_descuento[] = $item;
-    $total_items   += $item['cantidad'];
-    $total_precio  += $precio * $item['cantidad'];
-    $total_descuento += $desc_aplicado * $item['cantidad'];
-}
-
-$historialPedidos = [];
-$stmt = $pdo->prepare("SELECT * FROM pedidos WHERE usuario_id = ? ORDER BY fecha DESC");
-$stmt->execute([$_SESSION['user_id']]);
-$historialPedidos = $stmt->fetchAll();
-?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -119,7 +54,7 @@ $historialPedidos = $stmt->fetchAll();
             </ul>
             <ul class="navbar-nav ms-auto align-items-center">
                 <li class="nav-item me-2">
-                    <a class="nav-link cart-icon" href="carrito.php">
+                    <a class="nav-link cart-icon" href="index.php?controller=cart&action=index">
                         <i class="fas fa-shopping-cart fa-lg"></i>
                         <span class="cart-count"><?= $total_items ?></span>
                     </a>
@@ -130,9 +65,9 @@ $historialPedidos = $stmt->fetchAll();
                         <i class="fas fa-user-circle me-1"></i><?= htmlspecialchars($_SESSION['user_name']) ?>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="perfil.php"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=perfil"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
                         <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="logout.php"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=logout"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
                     </ul>
                 </li>
                 <?php endif; ?>
@@ -153,7 +88,7 @@ $historialPedidos = $stmt->fetchAll();
                     <i class="fas fa-history me-1"></i>Historial
                 </button>
                 <?php if (!empty($_SESSION['carrito'])): ?>
-                <form method="POST" class="d-inline">
+                <form action="index.php?controller=cart&action=index" method="POST" id="form-carrito-vacio">
                     <input type="hidden" name="action" value="limpiar">
                     <button type="submit" class="btn btn-sm" style="background:rgba(233,69,96,0.3);color:#fff;border-radius:20px;border:1px solid rgba(233,69,96,0.5);" onclick="return confirm('¿Vaciar carrito?')">
                         <i class="fas fa-trash me-1"></i>Vaciar
@@ -198,7 +133,7 @@ $historialPedidos = $stmt->fetchAll();
                         <div class="fw-bold" style="color:#0f3460;font-size:1.1rem;">$<?= number_format($item['precio_final'] * $item['cantidad'], 0, ',', '.') ?></div>
                         <small class="text-muted">$<?= number_format($item['precio_final'], 0, ',', '.') ?> c/u</small>
                     </div>
-                    <form method="POST">
+                    <form action="index.php?controller=cart&action=index" method="POST">
                         <input type="hidden" name="action" value="eliminar">
                         <input type="hidden" name="producto_id" value="<?= $item['id'] ?>">
                         <button type="submit" class="btn btn-sm" style="background:#fff0f3;color:#e94560;border:1px solid #ffd0d8;border-radius:10px;">
@@ -235,7 +170,7 @@ $historialPedidos = $stmt->fetchAll();
                         <strong style="font-size:1.4rem;color:#e94560;">$<?= number_format($total_precio, 0, ',', '.') ?></strong>
                     </div>
                     <?php if (!empty($_SESSION['carrito'])): ?>
-                    <a href="checkout.php" class="btn-checkout mb-3 d-block text-center text-decoration-none">
+                    <a href="index.php?controller=cart&action=checkout" class="btn btn-checkout w-100 mb-3">
                         <i class="fas fa-credit-card me-2"></i>Proceder al Pago
                     </a>
                     <?php endif; ?>
@@ -329,7 +264,7 @@ $historialPedidos = $stmt->fetchAll();
                 <ul class="list-unstyled">
                     <li class="mb-2"><a href="index.php">Inicio</a></li>
                     <li class="mb-2"><a href="index.php#productos">Productos</a></li>
-                    <li class="mb-2"><a href="perfil.php">Mi Perfil</a></li>
+                    <li class="mb-2"><a href="index.php?controller=auth&action=perfil">Mi Perfil</a></li>
                 </ul>
             </div>
             <div class="col-md-4">

@@ -1,30 +1,5 @@
 <?php
-session_start();
-include 'includes/db.php';
-
-$descuentos = [];
-$stmt = $pdo->query("SELECT * FROM descuentos WHERE valido = 1");
-while ($row = $stmt->fetch()) {
-    $descuentos[$row['producto_id']] = $row;
-}
-
-$imgPorProducto = [
-    'Manzanas Rojas'   => 'img/manzana.jpg',
-    'Pechuga de Pollo' => 'img/pollo.jpg',
-    'Leche Entera'     => 'img/leche.jpg',
-    'Yogur Natural'    => 'img/Yogurt.jpg',
-    'Huevos'           => 'img/huevos.jpg',
-];
-$imgPorCategoria = [
-    'Frutas y Verduras' => 'img/verduras.jpg',
-    'Carnes'            => 'img/Carnesfrescas.jpg',
-    'Lácteos'           => 'img/lacteos.jpg',
-    'Bebidas'           => 'img/bebidas.jpg',
-    'Panadería'         => 'img/pan.jpg',
-    'Abarrotes'         => 'img/abarrotes.jpg',
-    'Limpieza y Hogar'  => 'img/aseo.jpg',
-    'Cereales'          => 'img/cereal.jpg',
-];
+// Las variables $descuentos, $imgPorProducto, $imgPorCategoria son pasadas por el Controlador.
 
 function getProductImg($producto, $imgPorProducto, $imgPorCategoria) {
     if (!empty($producto['imagen']) && $producto['imagen'] !== 'img/productos/default.jpg') {
@@ -289,7 +264,7 @@ function getProductImg($producto, $imgPorProducto, $imgPorCategoria) {
             </ul>
             <ul class="navbar-nav ms-auto align-items-center">
                 <li class="nav-item me-2">
-                    <a class="nav-link cart-icon" href="carrito.php">
+                    <a class="nav-link cart-icon" href="index.php?controller=cart&action=index">
                         <i class="fas fa-shopping-cart fa-lg"></i>
                         <span class="cart-count" id="cart-count"><?= isset($_SESSION['carrito']) ? array_sum(array_column($_SESSION['carrito'], 'cantidad')) : 0 ?></span>
                     </a>
@@ -300,17 +275,17 @@ function getProductImg($producto, $imgPorProducto, $imgPorCategoria) {
                         <i class="fas fa-user-circle me-1"></i><?= htmlspecialchars($_SESSION['user_name']) ?>
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end">
-                        <li><a class="dropdown-item" href="perfil.php"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=perfil"><i class="fas fa-user-edit me-2"></i>Mi Perfil</a></li>
                         <?php if ($_SESSION['user_role'] === 'admin'): ?>
                         <li><a class="dropdown-item" href="admin/dashboard.php"><i class="fas fa-tachometer-alt me-2"></i>Panel Admin</a></li>
                         <li><hr class="dropdown-divider"></li>
                         <?php endif; ?>
-                        <li><a class="dropdown-item" href="logout.php"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
+                        <li><a class="dropdown-item" href="index.php?controller=auth&action=logout"><i class="fas fa-sign-out-alt me-2"></i>Cerrar Sesión</a></li>
                     </ul>
                 </li>
                 <?php else: ?>
                 <li class="nav-item">
-                    <a class="btn btn-sm ms-2" href="login/login.php" style="background:#e94560;color:#fff;border-radius:20px;padding:8px 20px;font-weight:600;">
+                    <a class="btn btn-sm ms-2" href="index.php?controller=auth&action=login" style="background:#e94560;color:#fff;border-radius:20px;padding:8px 20px;font-weight:600;">
                         <i class="fas fa-sign-in-alt me-1"></i>Iniciar Sesión
                     </a>
                 </li>
@@ -459,17 +434,8 @@ function getProductImg($producto, $imgPorProducto, $imgPorCategoria) {
         </div>
         <div class="row g-4">
         <?php
-        $where = "WHERE cantidad > 0";
-        if ($catActiva) {
-            $where .= " AND categoria = " . $pdo->quote($catActiva);
-        }
-        if (isset($_GET['buscar']) && trim($_GET['buscar']) !== '') {
-            $b = '%' . trim($_GET['buscar']) . '%';
-            $where .= " AND (nombre LIKE " . $pdo->quote($b) . " OR descripcion LIKE " . $pdo->quote($b) . ")";
-        }
-        $stmt = $pdo->query("SELECT * FROM productos $where ORDER BY id DESC");
         $count = 0;
-        while ($producto = $stmt->fetch()):
+        foreach ($productos as $producto):
             $count++;
             $tieneDesc = isset($descuentos[$producto['id']]);
             $desc = $tieneDesc ? $descuentos[$producto['id']] : null;
@@ -516,14 +482,14 @@ function getProductImg($producto, $imgPorProducto, $imgPorCategoria) {
                         <i class="fas fa-cart-plus me-2"></i>Agregar al Carrito
                     </button>
                     <?php else: ?>
-                    <a href="login/login.php" class="btn-login-buy">
+                    <a href="index.php?controller=auth&action=login" class="btn-login-buy">
                         <i class="fas fa-sign-in-alt me-2"></i>Inicia sesión para comprar
                     </a>
                     <?php endif; ?>
                 </div>
             </div>
         </div>
-        <?php endwhile; ?>
+        <?php endforeach; ?>
         <?php if ($count === 0): ?>
         <div class="col-12 text-center py-5">
             <i class="fas fa-search fa-3x text-muted mb-3"></i>
@@ -591,7 +557,7 @@ function getProductImg($producto, $imgPorProducto, $imgPorCategoria) {
                     <li class="mb-2"><a href="index.php"><i class="fas fa-chevron-right me-1" style="font-size:0.7rem;color:#e94560;"></i>Inicio</a></li>
                     <li class="mb-2"><a href="#productos"><i class="fas fa-chevron-right me-1" style="font-size:0.7rem;color:#e94560;"></i>Productos</a></li>
                     <li class="mb-2"><a href="#categorias"><i class="fas fa-chevron-right me-1" style="font-size:0.7rem;color:#e94560;"></i>Categorías</a></li>
-                    <li class="mb-2"><a href="carrito.php"><i class="fas fa-chevron-right me-1" style="font-size:0.7rem;color:#e94560;"></i>Carrito</a></li>
+                    <li class="mb-2"><a href="index.php?controller=cart&action=index"><i class="fas fa-chevron-right me-1" style="font-size:0.7rem;color:#e94560;"></i>Carrito</a></li>
                 </ul>
             </div>
             <div class="col-md-3">
@@ -647,7 +613,7 @@ function agregarAlCarrito(productoId) {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Agregando...';
     btn.disabled = true;
 
-    fetch('ajax_carrito.php', {
+    fetch('index.php?controller=cart&action=ajax', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'action=agregar&producto_id=' + productoId + '&cantidad=' + cantidad
@@ -685,7 +651,7 @@ document.querySelectorAll('a[href^="#"]').forEach(a => {
 });
 
 <?php if (isset($_SESSION['user_id'])): ?>
-fetch('ajax_carrito.php', {
+fetch('index.php?controller=cart&action=ajax', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'action=obtener_info'
